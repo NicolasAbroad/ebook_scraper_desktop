@@ -51,6 +51,7 @@ public class ScrapeExecutor {
 
 			// Scrape & generate by volume
 			EbookFormat ebookFormat = new EpubFormat();
+			int lastChapterNumber = 0;
 			for (Volume volume : story.getVolumes()) {
 				// Skip scraping & generation if already exists
 				if (IOUtils.exists(outputDirectory, volume.getTitle() + ebookFormat.getFileExtension())) {
@@ -59,10 +60,10 @@ public class ScrapeExecutor {
 				}
 
 				volume.generate();
+				lastChapterNumber = volume.assignChapterNumbers(lastChapterNumber);
 				System.out.println(volume.getTitle());
 				ebookFormat.generate(outputDirectory, volume);
 			}
-			story.assignNonScrapedChapterNumbers();
 
 			return true;
 		} catch (Exception e) {

@@ -44,4 +44,24 @@ public class Volume {
 		}
 	}
 
+	/** Assign each chapter a number, if chapter number was not scraped. */
+	public int assignChapterNumbers(int startingChapterNumber) {
+		// Check if chapter numbers were scraped
+		long count = this.chapters.stream().filter(c -> c.getChapterNumber() == -1).count();
+		if (this.chapters.size() != count) {
+			return -1;
+		}
+
+		// Assign chapter numbers
+		int lastChapterNumber = startingChapterNumber;
+		for (Chapter chapter : this.chapters) {
+			if (chapter.getChapterNumber() == -1) {
+				int newChapterNumber = lastChapterNumber + 1;
+				chapter.setChapterNumber(newChapterNumber);
+				lastChapterNumber = newChapterNumber;
+			}
+		}
+		return lastChapterNumber;
+	}
+
 }
