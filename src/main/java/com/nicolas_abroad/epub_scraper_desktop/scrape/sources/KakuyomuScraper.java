@@ -34,8 +34,17 @@ public class KakuyomuScraper extends EbookScraper {
 	private static final String CHAPTER_TITLE_SELECTOR = ".widget-episodeTitle";
 	private static final String CHAPTER_TEXT_SELECTOR = "div#contentMain-inner";
 
-	// Json parsing
+	// JSON parsing
 	private static final String JSON_SELECTOR = "#__NEXT_DATA__";
+
+	// JSON keys
+	private static final String REF_SELECTOR = "__ref";
+	private static final String TOC_SELECTOR = "tableOfContentsV2";
+	private static final String AUTHOR_REF_SELECTOR = "author";
+	private static final String AUTHOR_NAME_SELECTOR = "activityName";
+	private static final String TITLE_SELECTOR = "title";
+	public static final String CHAPTER_SELECTOR = "chapter";
+	public static final String LEVEL_SELECTOR = "level";
 
 	// --------------------------------------
 	// General Parsing
@@ -63,29 +72,29 @@ public class KakuyomuScraper extends EbookScraper {
 
 	public String parseAuthor(Document document) throws Exception {
 		JsonNode rootNode = parseJsonNode(document);
-		String workId = parseWordId(rootNode);
+		String workId = parseWorkId(rootNode);
 		String authorReference = parseAuthorReference(rootNode, workId);
 		JsonNode dataNode = findDataNode(rootNode);
-		return dataNode.path(authorReference).path("activityName").asText();
+		return dataNode.path(authorReference).path(AUTHOR_NAME_SELECTOR).asText();
 	}
 
 	public String parseStoryTitle(Document document) throws Exception {
 		JsonNode rootNode = parseJsonNode(document);
-		String workId = parseWordId(rootNode);
-		return findWorkNode(rootNode, workId).path("title").asText();
+		String workId = parseWorkId(rootNode);
+		return findWorkNode(rootNode, workId).path(TITLE_SELECTOR).asText();
 	}
 
 	public boolean hasVolumes(Document document) throws Exception {
 		JsonNode rootNode = parseJsonNode(document);
-		String workId = parseWordId(rootNode);
-		JsonNode tocNode = findWorkNode(rootNode, workId).path("tableOfContents");
+		String workId = parseWorkId(rootNode);
+		JsonNode tocNode = findWorkNode(rootNode, workId).path(TOC_SELECTOR);
 		return tocNode.size() > 1; // a story without volumes has one empty node
 	}
 
 	public List<String> parseVolumeTitles(Document document) throws Exception {
 		List<String> titles = new ArrayList<>();
 		JsonNode rootNode = parseJsonNode(document);
-		String workId = parseWordId(rootNode);
+		String workId = parseWorkId(rootNode);
 
 		List<JsonNode> volumeNodes = findVolumeNodes(rootNode, workId);
 		if (volumeNodes.size() == 1) {
@@ -106,7 +115,7 @@ public class KakuyomuScraper extends EbookScraper {
 
 	public List<String> parseAllChapterUrls(Document document) throws Exception {
 		JsonNode rootNode = parseJsonNode(document);
-		String workId = parseWordId(rootNode);
+		String workId = parseWorkId(rootNode);
 
 		List<JsonNode> volumeNodes = findVolumeNodes(rootNode, workId);
 		assert volumeNodes.size() == 1;
@@ -121,7 +130,7 @@ public class KakuyomuScraper extends EbookScraper {
 		List<String> subtitleUrls = new ArrayList<>();
 
 		JsonNode rootNode = parseJsonNode(document);
-		String workId = parseWordId(rootNode);
+		String workId = parseWorkId(rootNode);
 		JsonNode dataNode = findDataNode(rootNode);
 
 		List<JsonNode> volumeNodes = findVolumeNodes(rootNode, workId);
@@ -161,7 +170,7 @@ public class KakuyomuScraper extends EbookScraper {
 		return rootNode;
 	}
 
-	private String parseWordId(JsonNode rootNode) {
+	private String parseWorkId(JsonNode rootNode) {
 		return rootNode.path("query").path("workId").asText();
 	}
 
@@ -174,16 +183,16 @@ public class KakuyomuScraper extends EbookScraper {
 	}
 
 	private String parseAuthorReference(JsonNode rootNode, String workId) {
-		return findWorkNode(rootNode, workId).path("author").path("__ref").asText();
+		return findWorkNode(rootNode, workId).path(AUTHOR_REF_SELECTOR).path(REF_SELECTOR).asText();
 	}
 
 	private List<JsonNode> findVolumeNodes(JsonNode rootNode, String workId) {
 		List<JsonNode> volumeNodes = new ArrayList<>();
-		JsonNode tocNode = findWorkNode(rootNode, workId).path("tableOfContents");
+		JsonNode tocNode = findWorkNode(rootNode, workId).path(TOC_SELECTOR);
 		JsonNode dataNode = findDataNode(rootNode);
 		for (Iterator<JsonNode> iterator = tocNode.elements(); iterator.hasNext(); ) {
 			JsonNode node = iterator.next();
-			String volumeReference = node.path("__ref").asText();
+			String volumeReference = node.path(REF_SELECTOR).asText();
 			JsonNode volumeNode = dataNode.path(volumeReference);
 			volumeNodes.add(volumeNode);
 		}
@@ -196,7 +205,7 @@ public class KakuyomuScraper extends EbookScraper {
 		JsonNode dataNode = findDataNode(rootNode);
 		for (Iterator<JsonNode> iterator = chaptersNode.elements(); iterator.hasNext(); ) {
 			JsonNode node = iterator.next();
-			String chapterReference = node.path("__ref").asText();
+			String chapterReference = node.path(REF_SELECTOR).asText();
 			String chapterId = dataNode.path(chapterReference).path("id").asText();
 			String url = generateChapterUrl(workId, chapterId);
 			urls.add(url);
@@ -207,21 +216,21 @@ public class KakuyomuScraper extends EbookScraper {
 	private String parseVolumeTitle(JsonNode dataNode, JsonNode volumeNode) {
 		JsonNode volumeTitleNode = findVolumeTitleNode(dataNode, volumeNode);
 		if (isVolumeTitleNode(dataNode, volumeNode)) {
-			String volumeTitle = volumeTitleNode.path("title").asText();
+			String volumeTitle = volumeTitleNode.path(TITLE_SELECTOR).asText();
 			return volumeTitle;
 		}
 		return null;
 	}
 
 	private JsonNode findVolumeTitleNode(JsonNode dataNode, JsonNode volumeNode) {
-		String volumeTitleReference = volumeNode.path("chapter").path("__ref").asText();
+		String volumeTitleReference = volumeNode.path(CHAPTER_SELECTOR).path(REF_SELECTOR).asText();
 		JsonNode volumeTitleNode = dataNode.path(volumeTitleReference);
 		return volumeTitleNode;
 	}
 
 	private boolean isVolumeTitleNode(JsonNode dataNode, JsonNode volumeNode) {
 		JsonNode volumeTitleNode = findVolumeTitleNode(dataNode, volumeNode);
-		int level = volumeTitleNode.path("level").asInt();
+		int level = volumeTitleNode.path(LEVEL_SELECTOR).asInt();
 		switch (level) {
 			case 1: // title
 				return true;

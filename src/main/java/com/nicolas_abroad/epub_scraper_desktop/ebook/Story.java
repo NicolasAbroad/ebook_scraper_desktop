@@ -145,23 +145,4 @@ public class Story {
 		return parseVolumeInfo(Collections.emptySet());
 	}
 
-	/** Assign each chapter a number, if chapter number was not scraped. */
-	public void assignNonScrapedChapterNumbers() {
-		List<Chapter> chapters = volumes.stream().map(Volume::getChapters).flatMap(List::stream).toList();
-
-		// Check if chapter numbers were scraped
-		long count = chapters.stream().filter(c -> c.getChapterNumber() == -1).count();
-		if (chapters.size() != count) {
-			return;
-		}
-
-		// Assign chapter numbers
-		for (int i = 0; i < chapters.size(); i++) {
-			Chapter chapter = chapters.get(i);
-			if (chapter.getChapterNumber() == -1) {
-				chapter.setChapterNumber(i + 1);
-			}
-		}
-	}
-
 }
